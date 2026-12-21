@@ -19,9 +19,12 @@ jobs:
       - name: Check the server starts
         run: |
           pip install -r requirements.txt
-          PINEAPPLEHOME_DATA=$RUNNER_TEMP/data PORT=8080 python app/server.py &
-          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/health && exit 0; sleep 1; done
-          exit 1
+          PINEAPPLEHOME_DATA=$RUNNER_TEMP/plain PORT=8090 python app/server.py &
+          pid=$!
+          ok=1
+          for i in $(seq 1 20); do curl -fs http://127.0.0.1:8090/health && ok=0 && break; sleep 1; done
+          kill $pid
+          exit $ok
 
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
@@ -34,12 +37,12 @@ jobs:
           tags: pineapplehome:test
           cache-from: type=gha
       - run: |
-          mkdir -p $RUNNER_TEMP/data && sudo chown root:root $RUNNER_TEMP/data
-          docker run -d --name ci-test -p 8080:8080 -v $RUNNER_TEMP/data:/data pineapplehome:test
+          mkdir -p $RUNNER_TEMP/docker-data && sudo chown root:root $RUNNER_TEMP/docker-data
+          docker run -d --name ci-test -p 8080:8080 -v $RUNNER_TEMP/docker-data:/data pineapplehome:test
           for i in $(seq 1 20); do curl -fs http://127.0.0.1:8080/health && break; sleep 1; done
           curl -fs -X POST -H 'X-PineappleHome: 1' -H 'Content-Type: application/json' \
             -d '{"password":"ci-password-123","lang":"en"}' http://127.0.0.1:8080/admin/api/setup
-          sudo test -s $RUNNER_TEMP/data/config.json
+          sudo test -s $RUNNER_TEMP/docker-data/config.json
           docker inspect -f '{{.State.Health.Status}} {{.Config.User}}' ci-test
           docker exec ci-test sh -c 'ps -o user,args | grep server.py'
           docker rm -f ci-test
