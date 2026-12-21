@@ -321,7 +321,7 @@ function side() {
   s.append(row('cameras', t('cameras'), 'cctv', A.cfg.cameras.length || ''));
   s.append(row('security', t('security'), 'shield-home'));
   s.append(row('display', t('display'), 'tablet'));
-  s.append(row('connection', t('connection'), 'home-assistant', A.status.online ? '●' : '○'));
+  s.append(row('connection', t('connection'), 'home-assistant', `<span style="color:${A.status.online ? '#30D158' : '#FF453A'}">●</span>`));
   s.append(row('account', t('account'), 'account-circle'));
 }
 function go(page) {

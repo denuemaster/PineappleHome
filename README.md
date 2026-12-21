@@ -9,14 +9,35 @@ PineappleHome runs as a small Docker container next to Home Assistant. You set i
 - **Safe on the wall.** Tablets never get the HA token. They only see the entities on the panel and can only run the actions the panel offers. The alarm can be armed with a countdown, and only a PIN turns it off.
 - **Quick to set up.** Your HA areas can be imported as rooms in one step. You can then rename, reorder or remove anything.
 
+![The home view on a wall tablet](docs/screenshots/panel-home.png)
+
+| | |
+|---|---|
+| ![Light](docs/screenshots/panel-light.png) | ![Thermostat](docs/screenshots/panel-thermostat.png) |
+| ![Alarm keypad](docs/screenshots/panel-alarm.png) | ![Doorbell](docs/screenshots/panel-doorbell.png) |
+| ![Admin: a room](docs/screenshots/admin-room.png) | ![Admin: add a device](docs/screenshots/admin-add.png) |
+
+The screenshots show a made-up demo home (see *Try it without Home Assistant* below).
+
 ## Run
 
 ### Docker
 
-```sh
-git clone https://github.com/denuemaster/PineappleHome.git && cd PineappleHome
-docker compose up -d
+Save this as `docker-compose.yml` and run `docker compose up -d`:
+
+```yaml
+services:
+  pineapplehome:
+    image: ghcr.io/denuemaster/pineapplehome:latest
+    container_name: pineapplehome
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./data:/data
 ```
+
+Or in one line: `docker run -d --name pineapplehome --restart unless-stopped -p 8080:8080 -v ./data:/data ghcr.io/denuemaster/pineapplehome:latest`. Images are built for amd64, arm64 (Raspberry Pi 4/5) and armv7. To build the image yourself, clone the repository and use `build: .` instead of `image:`.
 
 Open `http://<host>:8080/admin`. The first start walks you through three steps:
 
@@ -51,6 +72,18 @@ Without Docker you need Python 3.9 or newer with aiohttp 3.8 or newer:
 pip install -r requirements.txt
 PINEAPPLEHOME_DATA=./data PORT=8080 python app/server.py
 ```
+
+## Try it without Home Assistant
+
+`scripts/demo_ha.py` is a small stand-in for Home Assistant with a made-up home: six rooms, lights, blinds, thermostats, a lock, an alarm and a camera. Switching things changes their state like in a real home.
+
+```sh
+pip install -r requirements.txt
+python3 scripts/demo_ha.py &                      # demo Home Assistant on port 8124
+PINEAPPLEHOME_DATA=./demo-data python3 app/server.py
+```
+
+Open `http://localhost:8080/admin` and connect to `http://127.0.0.1:8124` with any token, for example `demo`.
 
 ## Admin area
 

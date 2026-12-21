@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 DATA = Path(os.environ.get("PINEAPPLEHOME_DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", "8080"))
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 log = logging.getLogger("pineapplehome")
 NA = ("unavailable", "unknown")
 

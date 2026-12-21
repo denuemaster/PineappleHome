@@ -1,7 +1,7 @@
 services:
   pineapplehome:
-    build: .
-    image: pineapplehome:latest
+    image: ghcr.io/denuemaster/pineapplehome:latest
+    # build: .        # use this instead of image to build from the source
     container_name: pineapplehome
     restart: unless-stopped
     ports:

@@ -855,11 +855,11 @@ function tick() {
 async function start() {
   const [cfg, ui] = await Promise.all([
     fetch(BASE + '/api/config', { cache: 'no-store' }).then(r => r.json()),
-    fetch('/static/ui-icons.json?v=0.2.0').then(r => r.json())]);
+    fetch('/static/ui-icons.json?v=0.2.1').then(r => r.json())]);
   CFG = cfg; ICONS = { ...ui, ...cfg.icons };
   const lang = CFG.lang === 'de' ? 'de' : 'en';
   L = { ...STR[lang] }; for (const [k, v] of Object.entries(WT[lang])) L['w_' + k] = v;
-  LOC = lang === 'de' ? 'de-DE' : (navigator.language || 'en-US');
+  LOC = lang === 'de' ? 'de-DE' : /^en\b/.test(navigator.language || '') ? navigator.language : 'en-US';
   document.documentElement.lang = lang;
   document.title = CFG.title;
   for (const r of CFG.rooms) for (const it of r.items) ROOM[it.entity] = r;
