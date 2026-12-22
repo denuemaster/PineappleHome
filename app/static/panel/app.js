@@ -905,7 +905,7 @@ function tick() {
 async function start() {
   const [cfg, ui] = await Promise.all([
     fetch(BASE + '/api/config', { cache: 'no-store' }).then(r => r.json()),
-    fetch('/static/ui-icons.json?v=0.4.0').then(r => r.json())]);
+    fetch('/static/ui-icons.json?v=0.4.1').then(r => r.json())]);
   CFG = cfg; ICONS = { ...ui, ...cfg.icons };
   const lang = CFG.lang === 'de' ? 'de' : 'en';
   L = { ...STR[lang] }; for (const [k, v] of Object.entries(WT[lang])) L['w_' + k] = v;

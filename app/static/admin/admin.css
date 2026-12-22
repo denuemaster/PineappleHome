@@ -132,6 +132,6 @@ a.ib { color: #fff; text-decoration: none; }
 input.colin { width: 44px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
 .grads { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
 .grads button { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }
-.row .ib { padding: 7px; border-radius: 50%; }
+.row .ib.rnd { padding: 7px; border-radius: 50%; }
 .row .ib:disabled { opacity: .3; }
 .sp.form .sc > * { flex: none; }

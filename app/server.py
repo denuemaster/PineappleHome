@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 DATA = Path(os.environ.get("PINEAPPLEHOME_DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", "8080"))
-VERSION = "0.4.0"
+VERSION = "0.4.1"
 log = logging.getLogger("pineapplehome")
 NA = ("unavailable", "unknown")
 
@@ -885,6 +885,35 @@ async def wallpaper(request: web.Request):
     return web.FileResponse(WALLPAPER, headers={"Cache-Control": "private, max-age=31536000, immutable", "Content-Type": "image/jpeg"})
 
 
+async def a_go2rtc(request: web.Request):
+    """Stream names of a go2rtc server, for the camera picker."""
+    url = request.query.get("url", "").strip().rstrip("/")
+    if not re.match(r"^https?://[^/\s]+", url):
+        return jr({"ok": False, "error": "go2rtc_url"}, 400)
+    try:
+        async with request.app["http"].get(url + "/api/streams", timeout=ClientTimeout(total=6)) as r:
+            data = await r.json(content_type=None) if r.status == 200 else None
+    except (asyncio.TimeoutError, OSError, ClientError, ValueError):
+        data = None
+    if not isinstance(data, dict):
+        return jr({"ok": False, "error": "go2rtc_unreachable"}, 502)
+    return jr({"ok": True, "url": url, "streams": sorted(str(k) for k in data)[:200]})
+
+
+async def a_go2rtc_frame(request: web.Request):
+    """Preview picture of a go2rtc stream in the camera picker (admin only)."""
+    url, src = request.query.get("url", "").rstrip("/"), request.query.get("src", "")
+    if not re.match(r"^https?://[^/\s]+", url) or not src:
+        raise web.HTTPBadRequest()
+    try:
+        async with request.app["http"].get(url + "/api/frame.jpeg", params={"src": src}, timeout=ClientTimeout(total=12)) as r:
+            if r.status != 200:
+                raise web.HTTPBadGateway()
+            return web.Response(body=await r.read(), content_type="image/jpeg", headers={"Cache-Control": "no-store"})
+    except (asyncio.TimeoutError, OSError, ClientError):
+        raise web.HTTPBadGateway() from None
+
+
 async def a_newkey(request: web.Request):
     store.cfg["panel"]["key"] = secrets.token_urlsafe(12)
     store.save()
@@ -946,6 +975,8 @@ def make_app() -> web.Application:
     r.add_post("/admin/api/wallpaper", a_wallpaper)
     r.add_delete("/admin/api/wallpaper", a_wallpaper)
     r.add_get("/wallpaper", wallpaper)
+    r.add_get("/admin/api/go2rtc", a_go2rtc)
+    r.add_get("/admin/api/go2rtc_frame", a_go2rtc_frame)
     r.add_post("/admin/api/newkey", a_newkey)
     r.add_post("/admin/api/test_ring", a_test_ring)
     r.add_static("/static/", STATIC)

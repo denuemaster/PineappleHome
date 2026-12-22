@@ -32,6 +32,9 @@ const STR = {
     openPanel: 'Anzeige öffnen', preview: 'Vorschau', testRing: 'Klingel testen',
     sceneAdd: 'Szene hinzufügen', sceneHA: 'Szene oder Skript aus Home Assistant', sceneOwn: 'Eigene Aktion', action: 'Aktion', target: 'Ziel (JSON)', data: 'Daten (JSON)',
     color: 'Farbe', badJson: 'Kein gültiges JSON', sceneHint: 'Eine eigene Aktion wird genau so ausgeführt, wie sie hier steht, z. B. light.turn_off mit Ziel {"entity_id": ["light.a", "light.b"]}.',
+    go2rtcLoad: 'Streams laden', go2rtcStreams: 'Streams auf diesem go2rtc', go2rtcManual: 'Oder Stream-Namen eingeben', go2rtcEmpty: 'go2rtc meldet keine Streams.',
+    go2rtcMissing: 'Bitte Adresse (http://…) und Stream-Namen angeben.', go2rtcHave: 'Diese Kamera ist schon angelegt.', add: 'Hinzufügen',
+    e_go2rtc_url: 'Die Adresse muss mit http:// oder https:// beginnen.', e_go2rtc_unreachable: 'go2rtc ist unter dieser Adresse nicht erreichbar (Port meist 1984).',
     camAdd: 'Kamera hinzufügen', camHA: 'Kamera aus Home Assistant', camGo: 'go2rtc-Stream', go2rtcUrl: 'go2rtc-Adresse', stream: 'Stream-Name',
     camHidden: 'Nur für die Klingel', camHint: 'go2rtc ist leichter als der Kamera-Proxy von Home Assistant. Adresse z. B. http://192.168.1.10:1984.',
     alarmSys: 'Alarmanlage', pin: 'PIN am Tablet', pinSet: 'gesetzt', pinNone: 'keine', countdown: 'Countdown vor dem Scharfschalten', seconds: '$1 s',
@@ -84,6 +87,9 @@ const STR = {
     openPanel: 'Open panel', preview: 'Preview', testRing: 'Test doorbell',
     sceneAdd: 'Add scene', sceneHA: 'Scene or script from Home Assistant', sceneOwn: 'Own action', action: 'Action', target: 'Target (JSON)', data: 'Data (JSON)',
     color: 'Color', badJson: 'Not valid JSON', sceneHint: 'An own action runs exactly as written here, e.g. light.turn_off with target {"entity_id": ["light.a", "light.b"]}.',
+    go2rtcLoad: 'Load streams', go2rtcStreams: 'Streams on this go2rtc', go2rtcManual: 'Or enter a stream name', go2rtcEmpty: 'go2rtc reports no streams.',
+    go2rtcMissing: 'Please enter an address (http://…) and a stream name.', go2rtcHave: 'This camera is already there.', add: 'Add',
+    e_go2rtc_url: 'The address has to start with http:// or https://.', e_go2rtc_unreachable: 'go2rtc cannot be reached at this address (usually port 1984).',
     camAdd: 'Add camera', camHA: 'Camera from Home Assistant', camGo: 'go2rtc stream', go2rtcUrl: 'go2rtc address', stream: 'Stream name',
     camHidden: 'Doorbell only', camHint: 'go2rtc is lighter than Home Assistant\'s camera proxy. Address e.g. http://192.168.1.10:1984.',
     alarmSys: 'Alarm system', pin: 'PIN on the tablet', pinSet: 'set', pinNone: 'none', countdown: 'Countdown before arming', seconds: '$1 s',
@@ -141,7 +147,13 @@ function save(part) {
     for (const p of Object.keys(saveParts)) body[p] = A.cfg[p];
     saveParts = {};
     const j = await api('PUT', 'config', body).catch(() => null);
-    if (j && j.config) { take(j); banner(t('saved')); side(); } else banner(j && j.error ? t('e_' + j.error) : t('saveFail'), true);
+    if (j && j.config) {
+      const mine = A.cfg;
+      take(j);
+      for (const k of ['rooms', 'scenes', 'cameras', 'panel', 'alarm', 'doorbell', 'home']) if (mine[k]) A.cfg[k] = mine[k];
+      if (j.config.panel && mine.panel) mine.panel.key = j.config.panel.key;
+      banner(t('saved')); side();
+    } else banner(j && j.error ? t('e_' + j.error) : t('saveFail'), true);
   }, 450);
 }
 async function needIcons(names) {
@@ -515,7 +527,7 @@ async function homePage(c) {
     const ri = H('span', 'ri', ic(it.icon || 'help-circle')); ri.style.setProperty('--c', COLK[it.kind] || '#636366');
     row.append(ri, H('div', 'rl', `${esc(it.name)}<small>${esc(r.name)}</small>`));
     const mv = d => { const j = i + d; if (j < 0 || j >= h.favs.length) return; [h.favs[i], h.favs[j]] = [h.favs[j], h.favs[i]]; save('home'); go('homepage'); };
-    const up = H('button', 'ib', ic('arrow-up')), dn = H('button', 'ib', ic('arrow-down')), rm = H('button', 'ib red', ic('star-off'));
+    const up = H('button', 'ib rnd', ic('arrow-up')), dn = H('button', 'ib rnd', ic('arrow-down')), rm = H('button', 'ib rnd red', ic('star-off'));
     up.disabled = i === 0; dn.disabled = i === h.favs.length - 1;
     up.onclick = () => mv(-1); dn.onclick = () => mv(1); rm.onclick = () => { setFav(e, false); go('homepage'); };
     row.append(up, dn, rm); return row;
@@ -603,8 +615,45 @@ async function camerasPage(c) {
   });
   rows.push(rowAct(t('camHA'), () => pickEntity({ domains: ['camera'], used: id => A.cfg.cameras.some(x => x.entity === id),
     onPick: id => { A.cfg.cameras.push({ id: uid('c'), entity: id, name: entName(id) }); save('cameras'); setTimeout(() => go('cameras'), 600); } })));
-  rows.push(rowAct(t('camGo'), () => { A.cfg.cameras.push({ id: uid('c'), name: t('cameras'), go2rtc: 'http://', stream: '' }); editCam(A.cfg.cameras.length - 1); }));
+  rows.push(rowAct(t('camGo'), addGo2rtc));
   c.append(group(t('cameras'), rows, t('camHint')));
+}
+function addGo2rtc() {
+  const last = A.cfg.cameras.find(x => x.go2rtc);
+  const d = { url: last ? last.go2rtc : localStorage.getItem('ph_go2rtc') || '', stream: '' };
+  const add = (stream, name) => {
+    if (!/^https?:\/\/\S+/.test(d.url) || !stream) return banner(t('go2rtcMissing'), true);
+    if (A.cfg.cameras.some(x => x.go2rtc === d.url.replace(/\/+$/, '') && x.stream === stream)) return banner(t('go2rtcHave'), true);
+    A.cfg.cameras.push({ id: uid('c'), name: name || stream, go2rtc: d.url.replace(/\/+$/, ''), stream });
+    localStorage.setItem('ph_go2rtc', d.url);
+    save('cameras'); banner(t('saved'));
+  };
+  sheet(t('camGo'), sc => {
+    const list = H('div');
+    const load = async () => {
+      list.innerHTML = `<div class="more"><span class="spin"></span></div>`;
+      const j = await api('GET', 'go2rtc?url=' + encodeURIComponent(d.url)).catch(() => ({}));
+      list.innerHTML = '';
+      if (!j.ok) { list.append(H('div', 'gf', esc(t('e_' + (j.error || 'go2rtc_unreachable'))))); return; }
+      list.append(group(t('go2rtcStreams'), j.streams.length ? j.streams.map(st => {
+        const have = A.cfg.cameras.some(x => x.go2rtc === j.url && x.stream === st);
+        const r = H('div', 'row', `<img class="camthumb" alt="" src="/admin/api/go2rtc_frame?url=${encodeURIComponent(j.url)}&src=${encodeURIComponent(st)}"><div class="rl">${esc(st)}</div>`);
+        const b = H('button', 'ib' + (have ? ' rnd' : ' blue'), have ? ic('check') : `${ic('plus')}<span>${t('add')}</span>`);
+        if (!have) b.onclick = () => { add(st); b.className = 'ib rnd'; b.innerHTML = ic('check'); b.onclick = null; };
+        r.append(b); return r;
+      }) : [H('div', 'row', `<div class="rl" style="color:var(--lbl2)">${t('go2rtcEmpty')}</div>`)]));
+    };
+    sc.append(group(null, [
+      rowInput(t('go2rtcUrl'), d.url, v => { d.url = v; }, { ph: 'http://192.168.1.10:1984', live: true }),
+      rowAct(t('go2rtcLoad'), load),
+    ], esc(t('camHint'))));
+    sc.append(list);
+    sc.append(group(t('go2rtcManual'), [
+      rowInput(t('stream'), '', v => { d.stream = v; }, { ph: 'front_door', live: true }),
+      rowAct(t('add'), () => add(d.stream)),
+    ]));
+    if (d.url) load();
+  }, { onClose: () => setTimeout(() => go('cameras'), 600) });
 }
 function editCam(i) {
   const cam = A.cfg.cameras[i];
