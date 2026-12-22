@@ -89,6 +89,17 @@ def item_public(it: dict, states: dict, room: str | None) -> dict:
 
 SIDEBAR = ("auto", "show", "hide")
 BG_TYPES = ("rooms", "sun", "gradient", "image")
+HOME_MODES = ("all", "favorites")
+HOME_GROUPS = ("rooms", "none")
+
+
+def home_public(home: dict, rooms: list[dict]) -> dict:
+    """What the Home page shows: all rooms or only favourites, grouped by room or as one list, cameras or not."""
+    shown = {i["entity"] for r in rooms for i in r["items"]}
+    return {"mode": home.get("mode") if home.get("mode") in HOME_MODES else "all",
+            "group": home.get("group") if home.get("group") in HOME_GROUPS else "rooms",
+            "cams": home.get("cams") is not False,
+            "favs": [e for e in dict.fromkeys(home.get("favs") or []) if e in shown]}
 
 
 def build(cfg: dict, states: dict, icons: dict) -> tuple[dict, list[dict], set[str], set[str]]:
@@ -106,7 +117,7 @@ def build(cfg: dict, states: dict, icons: dict) -> tuple[dict, list[dict], set[s
     for s in cfg.get("scenes") or []:
         base = {"id": s.get("id"), "name": s.get("name") or friendly(states, s.get("entity", "")), "color": s.get("color") or "#FF9F0A",
                 "icon": icon_name(s.get("icon")) or icon_name(((states.get(s.get("entity", "")) or {}).get("a") or {}).get("icon")) or "palette",
-                "confirm": s.get("confirm") or None}
+                "confirm": s.get("confirm") or None, "fav": s.get("fav") is not False}
         if s.get("entity"):
             base["entity"] = s["entity"]
             ents.add(s["entity"])
@@ -136,6 +147,7 @@ def build(cfg: dict, states: dict, icons: dict) -> tuple[dict, list[dict], set[s
         "cams": [{"i": i, "name": c["name"], "hidden": bool(c.get("hidden"))} for i, c in enumerate(cams)],
         "weather": panel.get("weather") or None,
         "outside": panel.get("outside") or None,
+        "home": home_public(cfg.get("home") or {}, rooms),
         "sidebar": panel.get("sidebar") if panel.get("sidebar") in SIDEBAR else "auto",
         "bg": panel.get("bg") if isinstance(panel.get("bg"), dict) and panel["bg"].get("type") in BG_TYPES else {"type": "rooms"},
         "alarm": alarm if pin else None,

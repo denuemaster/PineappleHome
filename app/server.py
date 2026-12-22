@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 DATA = Path(os.environ.get("PINEAPPLEHOME_DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", "8080"))
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 log = logging.getLogger("pineapplehome")
 NA = ("unavailable", "unknown")
 
@@ -711,6 +711,8 @@ async def a_config(request: web.Request):
                  "icon": str(s.get("icon") or "")[:60], "color": str(s.get("color") or "#FF9F0A")[:20]}
             if s.get("confirm"):
                 x["confirm"] = str(s["confirm"])[:200]
+            if s.get("fav") is False:
+                x["fav"] = False
             if layout_entity(s.get("entity")):
                 x["entity"] = s["entity"]
             elif isinstance(s.get("action"), str) and re.match(r"^[a-z_]+\.[a-z0-9_]+$", s["action"]):
@@ -741,6 +743,12 @@ async def a_config(request: web.Request):
                              "outside": p.get("outside") if layout_entity(p.get("outside")) else "",
                              "sidebar": p.get("sidebar") if p.get("sidebar") in layout.SIDEBAR else "auto",
                              "bg": clean_bg(p.get("bg"))})
+    if "home" in b:
+        h = b["home"] if isinstance(b["home"], dict) else {}
+        favs = [e for e in h.get("favs") or [] if layout_entity(e)]
+        cfg["home"] = {"mode": h.get("mode") if h.get("mode") in layout.HOME_MODES else "all",
+                       "group": h.get("group") if h.get("group") in layout.HOME_GROUPS else "rooms",
+                       "cams": h.get("cams") is not False, "favs": list(dict.fromkeys(favs))[:300]}
     if "alarm" in b:
         a = b["alarm"]
         cfg["alarm"]["entity"] = a.get("entity") if layout_entity(a.get("entity")) else ""

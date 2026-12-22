@@ -91,6 +91,7 @@ Open `http://localhost:8080/admin` and connect to `http://127.0.0.1:8124` with a
 |---|---|
 | Overview | Connection status, the tablet link, a new key, a live preview |
 | Rooms | Name and icon; add devices (search, filters, HA areas); per device: name, icon, how it is shown, whether to ask before switching, move to another room, order |
+| Home page | What the Home page shows: all devices or only favourites (with their own order), separated by room or as one list, cameras or not, which scenes |
 | Scenes | HA scenes or scripts, or an action of your own (for example `light.turn_off` with a list of entities), with a color and an optional question before it runs |
 | Cameras | HA cameras (through HA's proxy) or go2rtc streams (lighter) |
 | Security | Alarm entity, tablet PIN, countdown; doorbell trigger (event, binary sensor or toggle), camera, how long the full screen stays |

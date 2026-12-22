@@ -23,7 +23,7 @@ const t = (k, ...a) => { let s = L[k] != null ? L[k] : k; a.forEach((v, i) => { 
 
 const STR = {
   en: {
-    home: 'Home', climate: 'Climate', lights: 'Lights', security: 'Security', cameras: 'Cameras', rooms: 'Rooms', scenes: 'Scenes',
+    home: 'Home', climate: 'Climate', lights: 'Lights', security: 'Security', cameras: 'Cameras', rooms: 'Rooms', scenes: 'Scenes', favorites: 'Favourites', devices: 'Devices',
     scene: 'Scene', running: 'Running …', done: 'Done', run: 'Run', cancel: 'Cancel', allCams: 'All cameras',
     on: 'On', off: 'Off', noResp: 'No Response', noRespLong: 'The device cannot be reached right now.',
     opening: 'Opening …', closing: 'Closing …', open: 'Open', closed: 'Closed', pctOpen: '$1 % open',
@@ -48,7 +48,7 @@ const STR = {
     access: 'Access & alarm', doorsWin: 'Doors & windows', weather: 'Weather', moisture: 'Moisture'
   },
   de: {
-    home: 'Zuhause', climate: 'Klima', lights: 'Licht', security: 'Sicherheit', cameras: 'Kameras', rooms: 'Räume', scenes: 'Szenen',
+    home: 'Zuhause', climate: 'Klima', lights: 'Licht', security: 'Sicherheit', cameras: 'Kameras', rooms: 'Räume', scenes: 'Szenen', favorites: 'Favoriten', devices: 'Geräte',
     scene: 'Szene', running: 'Wird ausgeführt …', done: 'Ausgeführt', run: 'Ausführen', cancel: 'Abbrechen', allCams: 'Alle Kameras',
     on: 'Ein', off: 'Aus', noResp: 'Keine Antwort', noRespLong: 'Das Gerät ist gerade nicht erreichbar.',
     opening: 'Wird geöffnet …', closing: 'Wird geschlossen …', open: 'Offen', closed: 'Geschlossen', pctOpen: '$1 % offen',
@@ -492,16 +492,30 @@ function setView(id) {
   $('#title').textContent = room ? room.name : id === 'home' ? CFG.title : t(id);
   if (id === 'home') {
     sub.append(chips(allItems(), true));
-    if (visCams().length) c.append(camSection(t('cameras')));
-    if (CFG.scenes.length) {
+    const hm = CFG.home || { mode: 'all', group: 'rooms', cams: true, favs: [] }, fav = hm.mode === 'favorites';
+    if (hm.cams !== false && visCams().length) c.append(camSection(t('cameras')));
+    const scs = CFG.scenes.filter(sc => sc.fav !== false);
+    if (scs.length) {
       const [ss, sg] = section(t('scenes'));
-      CFG.scenes.forEach(sc => sg.append(sceneTile(sc)));
+      scs.forEach(sc => sg.append(sceneTile(sc)));
       c.append(ss);
     }
-    for (const r of CFG.rooms) {
-      const [rs, rg] = section(r.name, () => setView(r.id));
-      r.items.forEach(it => rg.append(tile(it)));
-      c.append(rs);
+    const byEnt = Object.fromEntries(allItems().map(it => [it.entity, it]));
+    if (hm.group === 'none') {
+      const its = fav ? hm.favs.map(e => byEnt[e]).filter(Boolean) : allItems();
+      if (its.length) {
+        const [fs, fg] = section(t(fav ? 'favorites' : 'devices'));
+        its.forEach(it => fg.append(tile(it, fullName(it))));
+        c.append(fs);
+      }
+    } else {
+      for (const r of CFG.rooms) {
+        const its = fav ? hm.favs.filter(e => ROOM[e] === r).map(e => byEnt[e]) : r.items;
+        if (!its.length) continue;
+        const [rs, rg] = section(r.name, () => setView(r.id));
+        its.forEach(it => rg.append(tile(it)));
+        c.append(rs);
+      }
     }
   } else if (room) {
     sub.append(chips(room.items));
@@ -891,7 +905,7 @@ function tick() {
 async function start() {
   const [cfg, ui] = await Promise.all([
     fetch(BASE + '/api/config', { cache: 'no-store' }).then(r => r.json()),
-    fetch('/static/ui-icons.json?v=0.3.0').then(r => r.json())]);
+    fetch('/static/ui-icons.json?v=0.4.0').then(r => r.json())]);
   CFG = cfg; ICONS = { ...ui, ...cfg.icons };
   const lang = CFG.lang === 'de' ? 'de' : 'en';
   L = { ...STR[lang] }; for (const [k, v] of Object.entries(WT[lang])) L['w_' + k] = v;

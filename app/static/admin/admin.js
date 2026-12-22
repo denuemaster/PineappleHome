@@ -38,6 +38,10 @@ const STR = {
     alarmHint: 'Scharfschalten startet einen Countdown nur auf diesem Server; Home Assistant bekommt den Befehl erst danach. Solange der Alarm an ist, zeigen die Tablets ein Vollbild mit PIN-Feld. Ohne PIN gibt es kein Scharfschalten am Tablet.',
     doorbell: 'Klingel', trigger: 'Auslöser', ringCam: 'Kamera beim Klingeln', ringSecs: 'Vollbild für', ringHint: 'Auslöser kann ein Ereignis (z. B. event.klingel), ein Binärsensor oder ein Schalter sein.',
     none: 'Keine', choose: 'Auswählen', title: 'Titel', language: 'Sprache', weather: 'Wetter', outside: 'Außentemperatur',
+    homePage: 'Zuhause-Seite', hmContent: 'Inhalt', hm_favorites: 'Nur Favoriten', hm_all: 'Alle Geräte', hmGroup: 'Nach Räumen trennen', hmCams: 'Kameras zeigen',
+    hmHint: 'Nur Favoriten: die Zuhause-Seite zeigt nur Geräte mit Stern. Die Raum-Seiten und Klima, Licht und Sicherheit zeigen weiter alles.',
+    favorites: 'Favoriten', favAdd: 'Favoriten auswählen', favNone: 'Noch keine Favoriten.', favHint: 'Reihenfolge mit den Pfeilen. Mit Raumtrennung gilt sie innerhalb jedes Raums, die Räume stehen in ihrer eigenen Reihenfolge.',
+    favToggle: 'Favorit (auf der Zuhause-Seite)', sceneHome: 'Auf der Zuhause-Seite zeigen', scenesHint: 'Szenen ohne Haken stehen nicht auf der Zuhause-Seite.', noScenes: 'Noch keine Szenen angelegt.',
     sidebar: 'Seitenleiste', sb_auto: 'Automatisch', sb_show: 'Eingeblendet', sb_hide: 'Ausgeblendet',
     sbHint: 'Automatisch: quer eingeblendet, hochkant ausgeblendet. Mit dem Knopf neben dem Titel lässt sie sich auf dem Tablet jederzeit ein- und ausblenden.',
     background: 'Hintergrund', bg_rooms: 'Farben je Raum', bg_sun: 'Sonne', bg_gradient: 'Farbverlauf', bg_image: 'Eigenes Bild',
@@ -86,6 +90,10 @@ const STR = {
     alarmHint: 'Arming starts a countdown on this server only; Home Assistant gets the command afterwards. While armed, tablets show a full screen PIN pad. Without a PIN there is no arming on the tablet.',
     doorbell: 'Doorbell', trigger: 'Trigger', ringCam: 'Camera when it rings', ringSecs: 'Full screen for', ringHint: 'The trigger can be an event (e.g. event.doorbell), a binary sensor or a toggle.',
     none: 'None', choose: 'Choose', title: 'Title', language: 'Language', weather: 'Weather', outside: 'Outdoor temperature',
+    homePage: 'Home page', hmContent: 'Content', hm_favorites: 'Favourites only', hm_all: 'All devices', hmGroup: 'Separate by room', hmCams: 'Show cameras',
+    hmHint: 'Favourites only: the Home page shows only devices with a star. Room pages and Climate, Lights and Security still show everything.',
+    favorites: 'Favourites', favAdd: 'Choose favourites', favNone: 'No favourites yet.', favHint: 'Change the order with the arrows. Separated by room, the order applies within each room; rooms keep their own order.',
+    favToggle: 'Favourite (on the Home page)', sceneHome: 'Show on the Home page', scenesHint: 'Scenes without a tick are not on the Home page.', noScenes: 'No scenes yet.',
     sidebar: 'Sidebar', sb_auto: 'Automatic', sb_show: 'Shown', sb_hide: 'Hidden',
     sbHint: 'Automatic: shown in landscape, hidden in portrait. The button next to the title shows or hides it on the tablet at any time.',
     background: 'Background', bg_rooms: 'Colours per room', bg_sun: 'Sun', bg_gradient: 'Gradient', bg_image: 'Own picture',
@@ -331,6 +339,7 @@ function side() {
   const add = H('button', 'nv add', `<span class="ni">${ic('plus')}</span><span>${t('addRoom')}</span>`);
   add.onclick = addRoom; s.append(add);
   s.append(H('div', 'shd', t('home')));
+  s.append(row('homepage', t('homePage'), 'star', (A.cfg.home && A.cfg.home.mode === 'favorites') ? (A.cfg.home.favs || []).length || '' : ''));
   s.append(row('scenes', t('scenes'), 'palette', A.cfg.scenes.length || ''));
   s.append(row('cameras', t('cameras'), 'cctv', A.cfg.cameras.length || ''));
   s.append(row('security', t('security'), 'shield-home'));
@@ -342,7 +351,7 @@ function go(page) {
   A.page = page; side();
   const c = $('#content'); c.innerHTML = ''; $('#sub').innerHTML = ''; $('#hact').innerHTML = '';
   const [p, id] = page.split(':');
-  ({ overview, room: () => roomPage(id), scenes: scenesPage, cameras: camerasPage, security: securityPage, display: displayPage,
+  ({ overview, room: () => roomPage(id), homepage: homePage, scenes: scenesPage, cameras: camerasPage, security: securityPage, display: displayPage,
     connection: connectionPage, account: accountPage }[p] || overview)(c);
   $('#main').scrollTop = 0;
 }
@@ -463,6 +472,7 @@ function editItem(room, i) {
       rowSelect(t('type'), it.kind || '', [['', t('auto') + (pub.kind && !it.kind ? ' (' + t('k_' + pub.kind) + ')' : '')], ...KINDS.map(k => [k, t('k_' + k)])],
         v => { if (v) it.kind = v; else delete it.kind; save('rooms'); }),
     ], `${t('entity')}: <code>${esc(it.entity)}</code>`));
+    sc.append(group(null, [rowToggle(t('favToggle'), homeCfg().favs.includes(it.entity), on => setFav(it.entity, on))]));
     const ownRow = rowInput(t('confirmText'), confText, v => { it.confirm = v || true; save('rooms'); }, { stack: true });
     ownRow.style.display = conf === 'own' ? '' : 'none';
     sc.append(group(t('confirm'), [
@@ -480,6 +490,51 @@ function editItem(room, i) {
       rowAct(t('remove'), () => { room.items.splice(room.items.indexOf(it), 1); save('rooms'); $('#sheet .done').click(); go('room:' + room.id); }, 'danger'),
     ]));
   }, { onClose: () => setTimeout(() => { if (A.page === 'room:' + room.id) go(A.page); }, 600) });
+}
+
+/* Zuhause-Seite: was sie zeigt, Favoriten und ihre Reihenfolge, welche Szenen */
+const homeCfg = () => (A.cfg.home = { mode: 'all', group: 'rooms', cams: true, favs: [], ...(A.cfg.home || {}) });
+function setFav(eid, on) {
+  const h = homeCfg(), i = h.favs.indexOf(eid);
+  if (on && i < 0) h.favs.push(eid); else if (!on && i >= 0) h.favs.splice(i, 1);
+  save('home');
+}
+const pubItem = eid => { for (const r of A.layout.rooms || []) for (const it of r.items) if (it.entity === eid) return [it, r]; return [null, null]; };
+async function homePage(c) {
+  setTitle(t('homePage'));
+  const h = homeCfg(), again = () => setTimeout(() => go('homepage'), 500);
+  h.favs = h.favs.filter(e => pubItem(e)[0]);
+  await needIcons(h.favs.map(e => pubItem(e)[0].icon));
+  c.append(group(null, [
+    rowSelect(t('hmContent'), h.mode, ['favorites', 'all'].map(v => [v, t('hm_' + v)]), v => { h.mode = v; save('home'); again(); }),
+    rowToggle(t('hmGroup'), h.group !== 'none', on => { h.group = on ? 'rooms' : 'none'; save('home'); }),
+    rowToggle(t('hmCams'), h.cams !== false, on => { h.cams = on; save('home'); }),
+  ], esc(t('hmHint'))));
+  const rows = h.favs.map((e, i) => {
+    const [it, r] = pubItem(e), row = H('div', 'row');
+    const ri = H('span', 'ri', ic(it.icon || 'help-circle')); ri.style.setProperty('--c', COLK[it.kind] || '#636366');
+    row.append(ri, H('div', 'rl', `${esc(it.name)}<small>${esc(r.name)}</small>`));
+    const mv = d => { const j = i + d; if (j < 0 || j >= h.favs.length) return; [h.favs[i], h.favs[j]] = [h.favs[j], h.favs[i]]; save('home'); go('homepage'); };
+    const up = H('button', 'ib', ic('arrow-up')), dn = H('button', 'ib', ic('arrow-down')), rm = H('button', 'ib red', ic('star-off'));
+    up.disabled = i === 0; dn.disabled = i === h.favs.length - 1;
+    up.onclick = () => mv(-1); dn.onclick = () => mv(1); rm.onclick = () => { setFav(e, false); go('homepage'); };
+    row.append(up, dn, rm); return row;
+  });
+  if (!rows.length) rows.push(H('div', 'row', `<div class="rl" style="color:var(--lbl2)">${t('favNone')}</div>`));
+  rows.push(rowAct(t('favAdd'), chooseFavs));
+  c.append(group(t('favorites'), rows, esc(t('favHint'))));
+  c.append(group(t('scenes'), A.cfg.scenes.length ? A.cfg.scenes.map(s => {
+    const p = (A.layout.scenes || []).find(x => x.id === s.id) || s;
+    return rowToggle(p.name || s.entity || s.action, s.fav !== false, on => { if (on) delete s.fav; else s.fav = false; save('scenes'); });
+  }) : [H('div', 'row', `<div class="rl" style="color:var(--lbl2)">${t('noScenes')}</div>`)], esc(t('scenesHint'))));
+}
+function chooseFavs() {
+  sheet(t('favAdd'), sc => {
+    for (const r of A.layout.rooms || []) {
+      if (!r.items.length) continue;
+      sc.append(group(r.name, r.items.map(it => rowToggle(it.name, homeCfg().favs.includes(it.entity), on => setFav(it.entity, on)))));
+    }
+  }, { onClose: () => setTimeout(() => go('homepage'), 600) });
 }
 
 /* scenes */
@@ -519,6 +574,7 @@ function editScene(i) {
       rowNav(t('icon'), s.icon || '', () => pickIcon(s.icon, n => { s.icon = n; save('scenes'); setTimeout(() => editScene(i), 300); }), s.icon || 'palette', s.color),
       colors,
       rowInput(t('confirmText'), s.confirm || '', v => { s.confirm = v; save('scenes'); }, { ph: t('confirmNo') }),
+      rowToggle(t('sceneHome'), s.fav !== false, on => { if (on) delete s.fav; else s.fav = false; save('scenes'); }),
     ], s.entity ? `${t('entity')}: <code>${esc(s.entity)}</code>` : null));
     if (!s.entity) {
       const js = (k, v) => { try { s[k] = v ? JSON.parse(v) : {}; save('scenes'); } catch (e) { banner(t('badJson'), true); } };
