@@ -393,8 +393,25 @@ const WALL = {
   home: ['#2b3a8c', '#7a2f6b', '#c2673a'], climate: ['#7a3a12', '#a3471f', '#3a2a6b'], lights: ['#6b5212', '#8a6a1a', '#3a2a5b'],
   security: ['#123a6b', '#1f2f7a', '#2a5b6b'], cameras: ['#1c2733', '#2b3a4c', '#3a2b4c']
 };
+/* Fester Hintergrund (statt Farben je Raum): Sonne, Farbverlauf oder eigenes Bild */
+function bgCss(bg) {
+  if (bg.type === 'sun') return '';
+  if (bg.type === 'gradient') return `linear-gradient(${bg.angle || 180}deg, ${bg.c1}, ${bg.c2})`;
+  if (bg.type === 'image' && bg.img) return `#000 url('${BASE}/wallpaper?v=${bg.img}') center / cover no-repeat`;
+  return null;
+}
 let wallTop = 0;
 function wall(id) {
+  const bg = CFG.bg || {}, fixed = bgCss(bg), w = $('#wall');
+  if (fixed != null) {
+    if (!w.classList.contains('fixed')) {
+      w.classList.add('fixed'); w.style.setProperty('--dim', (bg.dim == null ? 15 : bg.dim) / 100);
+      if (bg.type === 'sun') w.children[0].className = 'bg-sun'; else w.children[0].style.background = fixed;
+      w.children[0].style.opacity = 1;
+      document.body.classList.add('bright');
+    }
+    return;
+  }
   const ri = CFG.rooms.findIndex(r => r.id === id);
   const [a, b, c] = WALL[id] || PALETTES[Math.max(0, ri) % PALETTES.length], ls = $('#wall').children, n = ls[wallTop ^ 1];
   n.style.background = `radial-gradient(60% 70% at 12% 8%, ${a} 0%, transparent 70%),
@@ -418,12 +435,31 @@ function nav() {
   if (visCams().length) n.push(['cameras', t('cameras'), 'cctv']);
   return n;
 }
+/* Seitenleiste: auto = quer angedockt, hochkant ausgeblendet (Knopf öffnet sie als Overlay); show/hide = Startzustand */
+const narrowQ = matchMedia('(orientation: portrait), (max-width: 899px)');
+let sideOpen = true;
+function sideMode() {
+  const m = CFG.sidebar || 'auto';
+  document.body.classList.toggle('overlay', narrowQ.matches && m !== 'show');
+  sideSet(m === 'show' || (m === 'auto' && !narrowQ.matches));
+}
+function sideSet(open) {
+  sideOpen = open;
+  document.body.classList.toggle('side-off', !open);
+  $('#stog').innerHTML = ic('dock-left');
+}
+function sideInit() {
+  $('#stog').onclick = () => { document.body.classList.add('anim'); sideSet(!sideOpen); };
+  $('#scrim').onclick = () => sideSet(false);
+  narrowQ.addEventListener ? narrowQ.addEventListener('change', sideMode) : narrowQ.addListener(sideMode);
+  sideMode();
+}
 function side() {
   const s = $('#side');
   s.innerHTML = `<div class="sht">${esc(CFG.title)}</div>`;
   const row = (id, name, icon) => {
     const b = H('button', 'nv', `<span class="ni">${ic(icon)}</span><span>${esc(name)}</span>`);
-    b.dataset.v = id; b.onclick = () => setView(id); return b;
+    b.dataset.v = id; b.onclick = () => { setView(id); if (document.body.classList.contains('overlay')) sideSet(false); }; return b;
   };
   for (const [id, n, i] of nav()) s.append(row(id, n, i));
   if (CFG.rooms.length) s.append(H('div', 'shd', t('rooms')));
@@ -855,7 +891,7 @@ function tick() {
 async function start() {
   const [cfg, ui] = await Promise.all([
     fetch(BASE + '/api/config', { cache: 'no-store' }).then(r => r.json()),
-    fetch('/static/ui-icons.json?v=0.2.1').then(r => r.json())]);
+    fetch('/static/ui-icons.json?v=0.3.0').then(r => r.json())]);
   CFG = cfg; ICONS = { ...ui, ...cfg.icons };
   const lang = CFG.lang === 'de' ? 'de' : 'en';
   L = { ...STR[lang] }; for (const [k, v] of Object.entries(WT[lang])) L['w_' + k] = v;
@@ -866,7 +902,7 @@ async function start() {
   $('#wall').innerHTML = '<div></div><div></div>';
   camIO = new IntersectionObserver(es => { for (const e of es) if (e.target._cam) e.target._cam.vis = e.isIntersecting; setTimeout(camLoop, 30); },
     { root: $('#main'), rootMargin: '40px' });
-  side();
+  side(); sideInit();
   setView('home');
   if (CFG.alarm) watch([CFG.alarm], ovSync);
   clock(); setInterval(clock, 1000);

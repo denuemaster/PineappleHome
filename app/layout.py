@@ -87,6 +87,10 @@ def item_public(it: dict, states: dict, room: str | None) -> dict:
     return out
 
 
+SIDEBAR = ("auto", "show", "hide")
+BG_TYPES = ("rooms", "sun", "gradient", "image")
+
+
 def build(cfg: dict, states: dict, icons: dict) -> tuple[dict, list[dict], set[str], set[str]]:
     """Returns (public layout, camera list for the server, allowed entities, fixed actions)."""
     panel = cfg.get("panel") or {}
@@ -132,6 +136,8 @@ def build(cfg: dict, states: dict, icons: dict) -> tuple[dict, list[dict], set[s
         "cams": [{"i": i, "name": c["name"], "hidden": bool(c.get("hidden"))} for i, c in enumerate(cams)],
         "weather": panel.get("weather") or None,
         "outside": panel.get("outside") or None,
+        "sidebar": panel.get("sidebar") if panel.get("sidebar") in SIDEBAR else "auto",
+        "bg": panel.get("bg") if isinstance(panel.get("bg"), dict) and panel["bg"].get("type") in BG_TYPES else {"type": "rooms"},
         "alarm": alarm if pin else None,
         "codelen": len(pin),
         "armdelay": int((cfg.get("alarm") or {}).get("delay") or 60),

@@ -122,3 +122,13 @@ input.titlein:focus { border-bottom-color: rgba(255,255,255,.3); }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 a.ib { color: #fff; text-decoration: none; }
+
+/* display: background choice */
+.bgs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.bgc { display: flex; flex-direction: column; gap: 7px; align-items: center; font-size: 14px; font-weight: 600; color: var(--lbl2); }
+.bgc .bgp { width: 100%; aspect-ratio: 4/3; border-radius: 14px; box-shadow: 0 0 0 1px rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; color: var(--lbl2); }
+.bgc.sel { color: var(--lbl); }
+.bgc.sel .bgp { box-shadow: 0 0 0 3px var(--blue); }
+input.colin { width: 44px; height: 30px; border: 0; padding: 0; background: none; cursor: pointer; }
+.grads { display: flex; gap: 10px; flex-wrap: wrap; padding: 6px 0; }
+.grads button { width: 34px; height: 34px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.15); }

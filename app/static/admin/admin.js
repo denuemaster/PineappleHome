@@ -38,6 +38,13 @@ const STR = {
     alarmHint: 'Scharfschalten startet einen Countdown nur auf diesem Server; Home Assistant bekommt den Befehl erst danach. Solange der Alarm an ist, zeigen die Tablets ein Vollbild mit PIN-Feld. Ohne PIN gibt es kein Scharfschalten am Tablet.',
     doorbell: 'Klingel', trigger: 'Auslöser', ringCam: 'Kamera beim Klingeln', ringSecs: 'Vollbild für', ringHint: 'Auslöser kann ein Ereignis (z. B. event.klingel), ein Binärsensor oder ein Schalter sein.',
     none: 'Keine', choose: 'Auswählen', title: 'Titel', language: 'Sprache', weather: 'Wetter', outside: 'Außentemperatur',
+    sidebar: 'Seitenleiste', sb_auto: 'Automatisch', sb_show: 'Eingeblendet', sb_hide: 'Ausgeblendet',
+    sbHint: 'Automatisch: quer eingeblendet, hochkant ausgeblendet. Mit dem Knopf neben dem Titel lässt sie sich auf dem Tablet jederzeit ein- und ausblenden.',
+    background: 'Hintergrund', bg_rooms: 'Farben je Raum', bg_sun: 'Sonne', bg_gradient: 'Farbverlauf', bg_image: 'Eigenes Bild',
+    color1: 'Farbe oben/Anfang', color2: 'Farbe unten/Ende', direction: 'Richtung', dir180: 'Von oben nach unten', dir135: 'Diagonal', dir90: 'Von links nach rechts', dir45: 'Diagonal (aufsteigend)',
+    dim: 'Abdunkeln', chooseImg: 'Bild auswählen …', replaceImg: 'Anderes Bild auswählen …', removeImg: 'Bild entfernen', uploading: 'Bild wird hochgeladen …',
+    imgHint: 'Das Bild wird vor dem Hochladen auf höchstens 2560 Pixel verkleinert und als JPEG gespeichert.', e_image: 'Das Bild konnte nicht gelesen werden.',
+    bgHint: 'Abdunkeln hält Schrift auf hellen Hintergründen lesbar.',
     url: 'Adresse', token: 'Token', tokenSaved: 'gespeichert', verify: 'Zertifikat prüfen', testSave: 'Testen und speichern', testing: 'Teste …',
     haHint: 'Token in Home Assistant erstellen: Profil → Sicherheit → Langlebige Zugriffstoken. Das Token bleibt auf diesem Server.',
     e_auth_invalid: 'Token abgelehnt', e_unreachable: 'Home Assistant nicht erreichbar', e_bad_url: 'Adresse muss mit http:// oder https:// beginnen',
@@ -79,6 +86,13 @@ const STR = {
     alarmHint: 'Arming starts a countdown on this server only; Home Assistant gets the command afterwards. While armed, tablets show a full screen PIN pad. Without a PIN there is no arming on the tablet.',
     doorbell: 'Doorbell', trigger: 'Trigger', ringCam: 'Camera when it rings', ringSecs: 'Full screen for', ringHint: 'The trigger can be an event (e.g. event.doorbell), a binary sensor or a toggle.',
     none: 'None', choose: 'Choose', title: 'Title', language: 'Language', weather: 'Weather', outside: 'Outdoor temperature',
+    sidebar: 'Sidebar', sb_auto: 'Automatic', sb_show: 'Shown', sb_hide: 'Hidden',
+    sbHint: 'Automatic: shown in landscape, hidden in portrait. The button next to the title shows or hides it on the tablet at any time.',
+    background: 'Background', bg_rooms: 'Colours per room', bg_sun: 'Sun', bg_gradient: 'Gradient', bg_image: 'Own picture',
+    color1: 'Colour at the start', color2: 'Colour at the end', direction: 'Direction', dir180: 'Top to bottom', dir135: 'Diagonal', dir90: 'Left to right', dir45: 'Diagonal (rising)',
+    dim: 'Darken', chooseImg: 'Choose picture …', replaceImg: 'Choose another picture …', removeImg: 'Remove picture', uploading: 'Uploading picture …',
+    imgHint: 'The picture is scaled down to at most 2560 pixels and saved as JPEG before upload.', e_image: 'The picture could not be read.',
+    bgHint: 'Darkening keeps text readable on bright backgrounds.',
     url: 'Address', token: 'Token', tokenSaved: 'saved', verify: 'Verify certificate', testSave: 'Test and save', testing: 'Testing …',
     haHint: 'Create a token in Home Assistant: Profile → Security → Long-lived access tokens. The token stays on this server.',
     e_auth_invalid: 'Token refused', e_unreachable: 'Home Assistant cannot be reached', e_bad_url: 'The address must start with http:// or https://',
@@ -587,6 +601,78 @@ async function displayPage(c) {
     rowNav(t('weather'), entName(p.weather), () => pickEntity({ domains: ['weather'], onPick: id => { p.weather = id; save('panel'); setTimeout(() => go('display'), 500); } }), 'weather-partly-cloudy', '#64D2FF'),
     rowNav(t('outside'), entName(p.outside), () => pickEntity({ domains: ['sensor'], dc: 'temperature', onPick: id => { p.outside = id; save('panel'); setTimeout(() => go('display'), 500); } }), 'thermometer', '#FF9F0A'),
   ]));
+  c.append(group(t('sidebar'), [
+    rowSelect(t('sidebar'), p.sidebar || 'auto', ['auto', 'show', 'hide'].map(v => [v, t('sb_' + v)]), v => { p.sidebar = v; save('panel'); }),
+  ], esc(t('sbHint'))));
+  bgSection(c, p);
+}
+
+/* Hintergrund: Auswahl mit Vorschau, darunter die Einstellungen der gewählten Art */
+function bgSection(c, p) {
+  const bg = p.bg = { type: 'rooms', c1: '#2f6fb8', c2: '#f3b54a', angle: 180, dim: 15, ...(p.bg || {}) };
+  const redraw = () => setTimeout(() => go('display'), 500);
+  c.append(H('div', 'gh', esc(t('background'))));
+  const pick = H('div', 'bgs');
+  const look = {
+    rooms: 'radial-gradient(60% 70% at 12% 8%, #2b3a8c 0%, transparent 70%), radial-gradient(55% 65% at 95% 20%, #7a2f6b 0%, transparent 70%), radial-gradient(70% 70% at 60% 110%, #c2673a 0%, transparent 70%), #07080d',
+    sun: '', gradient: `linear-gradient(${bg.angle}deg, ${bg.c1}, ${bg.c2})`,
+    image: bg.img ? `#000 url('/wallpaper?v=${bg.img}') center / cover` : '#1c1c1e'
+  };
+  for (const ty of ['rooms', 'sun', 'gradient', 'image']) {
+    const b = H('button', 'bgc' + (bg.type === ty ? ' sel' : ''), `<div class="bgp${ty === 'sun' ? ' bg-sun' : ''}">${ty === 'image' && !bg.img ? ic('image-plus') : ''}</div><span>${esc(t('bg_' + ty))}</span>`);
+    if (look[ty]) $('.bgp', b).style.background = look[ty];
+    b.onclick = () => {
+      if (ty === 'image' && !bg.img) return chooseImage();
+      bg.type = ty; save('panel'); redraw();
+    };
+    pick.append(b);
+  }
+  c.append(pick);
+  const rows = [];
+  if (bg.type === 'gradient') {
+    const color = (label, key) => {
+      const r = H('div', 'row', `<div class="rl">${esc(label)}</div>`);
+      const i = H('input', 'colin'); i.type = 'color'; i.value = bg[key];
+      i.onchange = () => { bg[key] = i.value; save('panel'); redraw(); };
+      r.append(i); return r;
+    };
+    rows.push(color(t('color1'), 'c1'), color(t('color2'), 'c2'),
+      rowSelect(t('direction'), bg.angle, [180, 135, 90, 45].map(v => [v, t('dir' + v)]), v => { bg.angle = +v; save('panel'); redraw(); }));
+    const pr = H('div', 'row'), cs = H('div', 'grads');
+    for (const [a, b] of [['#2f6fb8', '#f3b54a'], ['#0f2027', '#2c5364'], ['#41295a', '#2f0743'], ['#ff7e5f', '#feb47b'], ['#134e5e', '#71b280'], ['#232526', '#414345'], ['#1d2b64', '#f8cdda']]) {
+      const g = H('button', ''); g.style.background = `linear-gradient(180deg, ${a}, ${b})`;
+      g.onclick = () => { bg.c1 = a; bg.c2 = b; save('panel'); redraw(); };
+      cs.append(g);
+    }
+    pr.append(cs); rows.push(pr);
+  }
+  if (bg.type === 'image' || bg.img) {
+    rows.push(rowAct(t(bg.img ? 'replaceImg' : 'chooseImg'), chooseImage));
+    if (bg.img) rows.push(rowAct(t('removeImg'), async () => { take(await api('DELETE', 'wallpaper')); banner(t('saved')); go('display'); }, 'danger'));
+  }
+  if (bg.type !== 'rooms')
+    rows.push(rowSelect(t('dim'), bg.dim, [0, 15, 30, 45, 60].map(v => [v, v ? v + ' %' : t('none')]), v => { bg.dim = +v; save('panel'); }));
+  if (rows.length) c.append(group(null, rows, esc(bg.type === 'image' ? t('imgHint') + ' ' + t('bgHint') : t('bgHint'))));
+}
+function chooseImage() {
+  const f = H('input'); f.type = 'file'; f.accept = 'image/*';
+  f.onchange = async () => {
+    const file = f.files[0]; if (!file) return;
+    banner(t('uploading'));
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = URL.createObjectURL(file); });
+      const k = Math.min(1, 2560 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = H('canvas'); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      URL.revokeObjectURL(img.src);
+      const blob = await new Promise(ok => cv.toBlob(ok, 'image/jpeg', .86));
+      const r = await fetch('/admin/api/wallpaper', { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'X-PineappleHome': '1' }, body: blob });
+      const j = await r.json();
+      if (!j.config) throw new Error(j.error);
+      take(j); banner(t('saved')); go('display');
+    } catch (e) { banner(t('e_image'), true); }
+  };
+  f.click();
 }
 
 /* connection */

@@ -94,7 +94,7 @@ Open `http://localhost:8080/admin` and connect to `http://127.0.0.1:8124` with a
 | Scenes | HA scenes or scripts, or an action of your own (for example `light.turn_off` with a list of entities), with a color and an optional question before it runs |
 | Cameras | HA cameras (through HA's proxy) or go2rtc streams (lighter) |
 | Security | Alarm entity, tablet PIN, countdown; doorbell trigger (event, binary sensor or toggle), camera, how long the full screen stays |
-| Display | Title, language, weather, outdoor temperature |
+| Display | Title, language, weather, outdoor temperature; sidebar (automatic: hidden in portrait, or shown or hidden at start; the button next to the title toggles it on the tablet); background (colours per room, sun, a gradient of your own or an uploaded picture, optionally darkened) |
 | Home Assistant | Address, token, certificate check |
 
 Changes save automatically, and open tablets reload by themselves.

@@ -28,6 +28,27 @@ svg { width: 24px; height: 24px; fill: currentColor; flex: none; display: block;
   padding: 26px 12px 20px; background: rgba(18, 18, 22, .55); border-right: .5px solid rgba(255,255,255,.08);
 }
 #side::-webkit-scrollbar, #main::-webkit-scrollbar { display: none; }
+/* Seitenleiste ein-/ausblenden: angedockt schiebt sie den Inhalt, als Overlay (hochkant) liegt sie darüber */
+body.anim #side { transition: margin-left .3s cubic-bezier(.3,.8,.3,1), transform .3s cubic-bezier(.3,.8,.3,1); }
+body.side-off #side { margin-left: -248px; }
+body.overlay #side { position: fixed; left: 0; top: 0; bottom: 0; z-index: 15; margin-left: 0; background: #1c1c1f;
+  box-shadow: 0 0 40px rgba(0,0,0,.5); }
+body.overlay.side-off #side { transform: translateX(-105%); box-shadow: none; }
+#scrim { position: fixed; inset: 0; z-index: 14; background: rgba(0,0,0,.4); opacity: 0; pointer-events: none; transition: opacity .3s; }
+body.overlay:not(.side-off) #scrim { opacity: 1; pointer-events: auto; }
+.hl { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+#stog { width: 42px; height: 42px; margin-top: 2px; border-radius: 50%; background: rgba(120,120,128,.32); color: #fff;
+  display: flex; align-items: center; justify-content: center; flex: none; }
+#stog svg { width: 24px; height: 24px; }
+#stog:active { background: rgba(120,120,128,.55); }
+/* eigener Hintergrund: einheitlich abdunkeln, Schrift mit leichtem Schatten */
+/* „Sonne“: blauer Himmel oben, warmes Licht unten (eigener Verlauf, kein Bild) */
+.bg-sun { background:
+  radial-gradient(circle at 50% 74%, #fffbe8 0%, #fff1b8 3.5%, rgba(255,222,120,.85) 8%, rgba(255,200,90,.35) 20%, rgba(255,190,80,0) 38%),
+  radial-gradient(140% 55% at 50% 100%, rgba(245,160,50,.95) 0%, rgba(248,190,80,.6) 40%, rgba(250,210,120,0) 75%),
+  linear-gradient(180deg, #1f5fae 0%, #3f82c6 22%, #79acd6 42%, #bcd0d2 58%, #f0d58e 74%, #f4bb55 90%, #ee9f3a 100%) !important; }
+#wall.fixed::after { background: rgba(0,0,0,var(--dim, .15)); }
+body.bright #head, body.bright .sh { text-shadow: 0 1px 8px rgba(0,0,0,.35); }
 .sht { font-size: 26px; font-weight: 700; letter-spacing: -.02em; padding: 4px 12px 14px; }
 .shd { font-size: 19px; font-weight: 700; padding: 18px 12px 8px; letter-spacing: -.015em; }
 .nv {

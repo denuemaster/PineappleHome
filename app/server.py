@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 STATIC = HERE / "static"
 DATA = Path(os.environ.get("PINEAPPLEHOME_DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", "8080"))
-VERSION = "0.2.1"
+VERSION = "0.3.0"
 log = logging.getLogger("pineapplehome")
 NA = ("unavailable", "unknown")
 
@@ -79,6 +79,7 @@ class Store:
 store = Store()
 ICONS: dict[str, str] = json.load(gzip.open(HERE / "mdi.json.gz", "rt"))
 ICON_NAMES = sorted(ICONS)
+WALLPAPER = DATA / "wallpaper.jpg"
 
 
 # ====================================================================== Home Assistant
@@ -666,6 +667,28 @@ def clean_items(items) -> list:
     return out
 
 
+HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def clean_bg(b) -> dict:
+    """Wallpaper: rooms (a colour per room), sun, gradient (two colours) or image (uploaded JPEG)."""
+    b = b if isinstance(b, dict) else {}
+    old = store.cfg["panel"].get("bg") or {}
+    t = b.get("type") if b.get("type") in layout.BG_TYPES else "rooms"
+    if t == "image" and not WALLPAPER.exists():
+        t = "rooms"
+    out = {"type": t, "c1": b.get("c1") if HEX.match(str(b.get("c1") or "")) else "#2f6fb8",
+           "c2": b.get("c2") if HEX.match(str(b.get("c2") or "")) else "#f3b54a",
+           "angle": int(b.get("angle")) % 360 if str(b.get("angle", "")).lstrip("-").isdigit() else 180}
+    try:
+        out["dim"] = max(0, min(70, int(b.get("dim"))))
+    except (TypeError, ValueError):
+        out["dim"] = 15
+    if old.get("img") and WALLPAPER.exists():
+        out["img"] = old["img"]
+    return out
+
+
 def layout_entity(e) -> bool:
     return isinstance(e, str) and bool(re.match(r"^[a-z_]+\.[a-z0-9_]+$", e))
 
@@ -715,7 +738,9 @@ async def a_config(request: web.Request):
         p = b["panel"]
         cfg["panel"].update({"title": str(p.get("title") or "")[:60], "lang": p.get("lang") if p.get("lang") in ("de", "en") else "de",
                              "weather": p.get("weather") if layout_entity(p.get("weather")) else "",
-                             "outside": p.get("outside") if layout_entity(p.get("outside")) else ""})
+                             "outside": p.get("outside") if layout_entity(p.get("outside")) else "",
+                             "sidebar": p.get("sidebar") if p.get("sidebar") in layout.SIDEBAR else "auto",
+                             "bg": clean_bg(p.get("bg"))})
     if "alarm" in b:
         a = b["alarm"]
         cfg["alarm"]["entity"] = a.get("entity") if layout_entity(a.get("entity")) else ""
@@ -821,6 +846,37 @@ async def a_icons(request: web.Request):
     return jr({n: ICONS[n] for n in names[:160]})
 
 
+async def a_wallpaper(request: web.Request):
+    """Uploaded wallpaper: the admin page scales it down and sends it as JPEG (no SVG, no metadata)."""
+    if request.method == "DELETE":
+        WALLPAPER.unlink(missing_ok=True)
+        bg = store.cfg["panel"].setdefault("bg", {})
+        bg.pop("img", None)
+        if bg.get("type") == "image":
+            bg["type"] = "rooms"
+    else:
+        body = await request.read()
+        if not body.startswith(b"\xff\xd8\xff") or len(body) > 6 * 1024 * 1024:
+            return jr({"ok": False, "error": "image"}, 400)
+        tmp = WALLPAPER.with_suffix(".tmp")
+        tmp.write_bytes(body)
+        os.replace(tmp, WALLPAPER)
+        bg = store.cfg["panel"].setdefault("bg", {})
+        bg.update(type="image", img=hashlib.sha256(body).hexdigest()[:10])
+        store.cfg["panel"]["bg"] = clean_bg(bg) | {"img": bg["img"]}
+    store.save()
+    panel.rebuild()
+    return await a_state(request)
+
+
+async def wallpaper(request: web.Request):
+    if not panel_ok(request):
+        raise web.HTTPForbidden()
+    if not WALLPAPER.exists():
+        raise web.HTTPNotFound()
+    return web.FileResponse(WALLPAPER, headers={"Cache-Control": "private, max-age=31536000, immutable", "Content-Type": "image/jpeg"})
+
+
 async def a_newkey(request: web.Request):
     store.cfg["panel"]["key"] = secrets.token_urlsafe(12)
     store.save()
@@ -858,7 +914,7 @@ class Quiet(logging.Filter):
 
 
 def make_app() -> web.Application:
-    app = web.Application(middlewares=[admin_guard], client_max_size=4 * 1024 * 1024)
+    app = web.Application(middlewares=[admin_guard], client_max_size=7 * 1024 * 1024)
     r = app.router
     r.add_get("/", index)
     r.add_get("/events", events)
@@ -879,6 +935,9 @@ def make_app() -> web.Application:
     r.add_get("/admin/api/entities", a_entities)
     r.add_post("/admin/api/import", a_import)
     r.add_get("/admin/api/icons", a_icons)
+    r.add_post("/admin/api/wallpaper", a_wallpaper)
+    r.add_delete("/admin/api/wallpaper", a_wallpaper)
+    r.add_get("/wallpaper", wallpaper)
     r.add_post("/admin/api/newkey", a_newkey)
     r.add_post("/admin/api/test_ring", a_test_ring)
     r.add_static("/static/", STATIC)
